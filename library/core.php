@@ -146,3 +146,21 @@ function gowest_gform_skip_page_cache( $exit ) {
 	return ! empty( $GLOBALS['gowest_has_gform'] );
 }
 add_filter( 'wphb_should_cache_exit', 'gowest_gform_skip_page_cache' );
+
+
+// gravity forms records REMOTE_ADDR as the entry ip. behind cloudflare that is the
+// edge address (172.68.x / 104.23.x) shared by thousands of visitors, so use the
+// client ip cloudflare puts on the request instead. this also makes the state
+// invalid-count cache key per visitor rather than per cloudflare edge.
+function gowest_gform_ip_address( $ip ) {
+	$headers = array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR' );
+	foreach ( $headers as $header ) {
+		if ( empty( $_SERVER[ $header ] ) ) continue;
+		$candidate = trim( current( explode( ',', wp_unslash( $_SERVER[ $header ] ) ) ) );
+		if ( filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
+			return $candidate;
+		}
+	}
+	return $ip;
+}
+add_filter( 'gform_ip_address', 'gowest_gform_ip_address' );
