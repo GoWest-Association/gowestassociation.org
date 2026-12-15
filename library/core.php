@@ -135,10 +135,11 @@ function empty_content( $str ) {
 // days that cached token is expired and Gravity Forms flags the submission as spam
 // ("the form failed state validation"). Flag the request when a form renders, and
 // tell Hummingbird not to cache the page.
-function gowest_gform_rendered() {
+function gowest_gform_rendered( $form ) {
 	$GLOBALS['gowest_has_gform'] = true;
+	return $form;
 }
-add_action( 'gform_pre_render', 'gowest_gform_rendered' );
+add_filter( 'gform_pre_render', 'gowest_gform_rendered' );
 
 
 function gowest_gform_skip_page_cache( $exit ) {
