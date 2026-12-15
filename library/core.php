@@ -126,3 +126,23 @@ function empty_content( $str ) {
     return trim(str_replace('&nbsp;','',strip_tags($str))) == '';
 }
 
+
+
+// stop page caching on pages that render a Gravity Form.
+//
+// Gravity Forms 3.x puts a hidden state_<formid> token in the form with a 48 hour
+// lifespan. Hummingbird serves one cached copy of the page to everyone, so after two
+// days that cached token is expired and Gravity Forms flags the submission as spam
+// ("the form failed state validation"). Flag the request when a form renders, and
+// tell Hummingbird not to cache the page.
+function gowest_gform_rendered() {
+	$GLOBALS['gowest_has_gform'] = true;
+}
+add_action( 'gform_pre_render', 'gowest_gform_rendered' );
+
+
+function gowest_gform_skip_page_cache( $exit ) {
+	if ( $exit ) return $exit;
+	return ! empty( $GLOBALS['gowest_has_gform'] );
+}
+add_filter( 'wphb_should_cache_exit', 'gowest_gform_skip_page_cache' );
