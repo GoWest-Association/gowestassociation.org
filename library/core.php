@@ -126,3 +126,42 @@ function empty_content( $str ) {
     return trim(str_replace('&nbsp;','',strip_tags($str))) == '';
 }
 
+
+
+// stop page caching on pages that render a Gravity Form.
+//
+// Gravity Forms 3.x puts a hidden state_<formid> token in the form with a 48 hour
+// lifespan. Hummingbird serves one cached copy of the page to everyone, so after two
+// days that cached token is expired and Gravity Forms flags the submission as spam
+// ("the form failed state validation"). Flag the request when a form renders, and
+// tell Hummingbird not to cache the page.
+function gowest_gform_rendered( $form ) {
+	$GLOBALS['gowest_has_gform'] = true;
+	return $form;
+}
+add_filter( 'gform_pre_render', 'gowest_gform_rendered' );
+
+
+function gowest_gform_skip_page_cache( $exit ) {
+	if ( $exit ) return $exit;
+	return ! empty( $GLOBALS['gowest_has_gform'] );
+}
+add_filter( 'wphb_should_cache_exit', 'gowest_gform_skip_page_cache' );
+
+
+// gravity forms records REMOTE_ADDR as the entry ip. behind cloudflare that is the
+// edge address (172.68.x / 104.23.x) shared by thousands of visitors, so use the
+// client ip cloudflare puts on the request instead. this also makes the state
+// invalid-count cache key per visitor rather than per cloudflare edge.
+function gowest_gform_ip_address( $ip ) {
+	$headers = array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR' );
+	foreach ( $headers as $header ) {
+		if ( empty( $_SERVER[ $header ] ) ) continue;
+		$candidate = trim( current( explode( ',', wp_unslash( $_SERVER[ $header ] ) ) ) );
+		if ( filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
+			return $candidate;
+		}
+	}
+	return $ip;
+}
+add_filter( 'gform_ip_address', 'gowest_gform_ip_address' );
